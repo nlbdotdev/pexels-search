@@ -1,0 +1,107 @@
+diff --git a/src/Pages/Home.js b/src/Pages/Home.js
+index 6501753..152472b 100644
+--- a/src/Pages/Home.js
++++ b/src/Pages/Home.js
+@@ -3,7 +3,7 @@ import { Pagination, Box, Button, TextField, Stack, } from '@mui/material'
+ import PhotoGrid from '../Components/PhotoGrid'
+ 
+ // const api_url = 'http://localhost:3001/pexels'
+-const api_url = 'https://rtt.constructsnippets.com/pexels/'
++const api_url = '/project/pexels-search/api'
+ 
+ // Translate curated local storage to boolean
+ let curatedInit = (localStorage.getItem('curated') === "false") ? false : true
+@@ -16,7 +16,10 @@ export default function Home() {
+     const [pageCount, setPageCount] = useState(10)
+     const [query, setQuery] = useState(localStorage.getItem('query') || '')
+     const [curated, setCurated] = useState(curatedInit)
++    const [submittedQuery, setSubmittedQuery] = useState(query)
+     const [photos, setPhotos] = useState()
++    const [error, setError] = useState('')
++    const [source, setSource] = useState('')
+ 
+     // Local
+     localStorage.setItem('page', page)
+@@ -27,11 +30,12 @@ export default function Home() {
+     const fetchPhotos = async () => {
+         try {
+             // Dynamically fetch either a curated or a search query request
++            setError('')
+             let request = ''
+             if (curated) {
+                 request = `${api_url}/curated/${page}`
+             } else {
+-                request = `${api_url}/search/${query}/${page}`
++                request = `${api_url}/search/${encodeURIComponent(submittedQuery)}/${page}`
+             }
+ 
+             // API GET
+@@ -39,8 +43,10 @@ export default function Home() {
+                 mode: 'cors',
+             })
+             let JSON = await response.json()
++            if (!response.ok) throw new Error(JSON.message || 'Photo service unavailable.')
+ 
+             // THEN
++            setSource(JSON.source)
+             setPhotos(JSON.payload.photos)
+             updatePageCount(JSON.payload.total_results, JSON.payload.per_page)
+ 
+@@ -49,14 +55,15 @@ export default function Home() {
+             // console.log(JSON.payload)
+ 
+         } catch (error) {
+-            console.log('fetch error', error)
++            setError(error.message)
++            setPhotos([])
+         }
+     }
+ 
+     // Monitor page and curated variabled to update photos
+     useEffect(() => {
+         fetchPhotos()
+-    }, [page, curated])
++    }, [page, curated, submittedQuery])
+ 
+     // Calc total pages for pagination display
+     const updatePageCount = (total, perPage) => {
+@@ -66,19 +73,17 @@ export default function Home() {
+ 
+     // Button functions
+     const btnSearch = () => {
++        if (!query.trim()) return
++        setPage(1)
++        setSubmittedQuery(query.trim())
+         setCurated(false)
+-        newRequest()
+     }
+ 
+     const btnReset = () => {
++        setPage(1)
+         setCurated(true)
++        setSubmittedQuery('')
+         setQuery('')
+-        newRequest()
+-    }
+-
+-    const newRequest = () => {
+-        setPage(1)
+-        fetchPhotos()
+     }
+ 
+     return (
+@@ -107,7 +112,14 @@ export default function Home() {
+                 </Stack>
+             </Box>
+ 
++            {source === 'sample' && (
++                <Box component="p" role="status" sx={{ textAlign: 'center', px: 2 }}>
++                    Sample data. Search is limited to the photos in this gallery.
++                </Box>
++            )}
++
+             {/* Photos */}
++            {error && <p role="status">{error}</p>}
+             <PhotoGrid photos={photos} />
+ 
+             {/* Pagination */}
